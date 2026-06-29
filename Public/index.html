@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NSE Bhavcopy Analyser — Krishavy Capital</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#0b0f1a; --bg2:#111827; --bg3:#1a2236; --bg4:#243049;
+  --border:#2a3a55; --text:#e2e8f0; --muted:#8899b4; --dim:#4a5a72;
+  --green:#22c55e; --red:#ef4444; --blue:#3b82f6; --blue-l:#60a5fa;
+  --yellow:#f59e0b; --purple:#a855f7; --orange:#f97316; --teal:#14b8a6;
+  --lc:#3b82f6; --mc:#f59e0b; --sc:#22c55e;
+  --radius:10px; --shadow:0 4px 24px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;min-height:100vh}
+
+/* ── Upload Screen ── */
+#upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:32px;padding:24px}
+.brand{text-align:center}
+.brand-title{font-size:26px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(135deg,var(--blue-l),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.brand-sub{color:var(--muted);font-size:13px;margin-top:4px}
+.upload-card{background:var(--bg2);border:1.5px dashed var(--border);border-radius:20px;padding:48px 64px;text-align:center;max-width:520px;width:100%}
+.upload-card h2{font-size:18px;font-weight:700;margin-bottom:6px}
+.upload-card p{color:var(--muted);margin-bottom:28px;line-height:1.6}
+.upload-row{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.btn-primary{background:linear-gradient(135deg,var(--blue),var(--teal));color:#fff;border:none;padding:11px 22px;border-radius:9px;font-weight:700;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:7px;transition:opacity .2s}
+.btn-primary:hover{opacity:.85}
+.btn-secondary{background:var(--bg3);color:var(--muted);border:1.5px solid var(--border);padding:11px 22px;border-radius:9px;font-weight:600;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:7px;transition:all .2s}
+.btn-secondary:hover{border-color:var(--blue);color:var(--blue-l)}
+.fetch-hint{font-size:11px;color:var(--dim);margin-top:12px;line-height:1.5}
+#fetch-status{margin-top:12px;font-size:12px;color:var(--yellow);min-height:18px;text-align:center}
+
+/* ── Dashboard ── */
+#dashboard{display:none}
+#hdr{background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 20px;position:sticky;top:0;z-index:200}
+.hdr-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hdr-brand{font-size:16px;font-weight:800;background:linear-gradient(135deg,var(--blue-l),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.hdr-date{font-size:13px;font-weight:600;color:var(--text)}
+.hdr-source{font-size:11px;color:var(--muted);background:var(--bg3);padding:3px 10px;border-radius:20px;border:1px solid var(--border)}
+.btn-reset{background:none;border:1px solid var(--border);color:var(--muted);padding:6px 14px;border-radius:7px;cursor:pointer;font-size:12px;transition:all .2s}
+.btn-reset:hover{border-color:var(--red);color:var(--red)}
+.summary-pills{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.pill{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 14px;display:flex;flex-direction:column;gap:2px;min-width:130px}
+.pill-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.pill-val{font-size:15px;font-weight:700}
+.g{color:var(--green)} .r{color:var(--red)} .b{color:var(--blue-l)} .y{color:var(--yellow)}
+.pill-bull{border-color:var(--green);background:rgba(34,197,94,.08)}
+.pill-bear{border-color:var(--red);background:rgba(239,68,68,.08)}
+.pill-neut{border-color:var(--yellow);background:rgba(245,158,11,.08)}
+
+/* ── Tabs ── */
+.tabs{display:flex;gap:4px;padding:0 20px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.tab{padding:10px 20px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;transition:all .2s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--blue-l);border-bottom-color:var(--blue-l)}
+
+/* ── Content ── */
+#overview-pane,#stocks-pane{display:none;padding:20px}
+.section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.section-title{font-size:14px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.two-col{grid-template-columns:1fr}}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+@media(max-width:900px){.three-col{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.three-col{grid-template-columns:1fr}}
+.panel{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px}
+.panel-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;color:var(--muted)}
+
+/* ── Tables ── */
+.tbl-wrap{overflow-x:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:var(--bg4);color:var(--muted);padding:7px 10px;text-align:left;cursor:pointer;user-select:none;white-space:nowrap;font-weight:600;font-size:11px;letter-spacing:.3px}
+th:hover{color:var(--blue-l)}
+td{padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+tr:hover td{background:rgba(59,130,246,.05)}
+.num{text-align:right;font-family:'Courier New',monospace;font-size:11.5px}
+.pos{color:var(--green)} .neg{color:var(--red)}
+.uc-badge{background:rgba(34,197,94,.15);color:var(--green);border:1px solid var(--green);font-size:9px;padding:1px 5px;border-radius:4px;margin-left:4px;font-weight:700}
+.lc-badge{background:rgba(239,68,68,.15);color:var(--red);border:1px solid var(--red);font-size:9px;padding:1px 5px;border-radius:4px;margin-left:4px;font-weight:700}
+
+/* Cap badges */
+.cap-lc{background:rgba(59,130,246,.15);color:var(--lc);border:1px solid rgba(59,130,246,.3);font-size:9px;padding:1px 6px;border-radius:4px;font-weight:700}
+.cap-mc{background:rgba(245,158,11,.15);color:var(--mc);border:1px solid rgba(245,158,11,.3);font-size:9px;padding:1px 6px;border-radius:4px;font-weight:700}
+.cap-sc{background:rgba(34,197,94,.15);color:var(--sc);border:1px solid rgba(34,197,94,.3);font-size:9px;padding:1px 6px;border-radius:4px;font-weight:700}
+.cap-uc{background:rgba(139,153,180,.1);color:var(--dim);border:1px solid var(--border);font-size:9px;padding:1px 6px;border-radius:4px;font-weight:700}
+
+/* ── Bar charts ── */
+.bar-chart{margin-bottom:10px}
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:11px}
+.bar-label{width:100px;text-align:right;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+.bar-track{flex:1;background:var(--bg4);border-radius:3px;height:16px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;display:flex;align-items:center;padding-left:6px;font-size:10px;font-weight:700;color:#fff;transition:width .6s ease;min-width:28px}
+.bar-val{width:56px;text-align:right;font-weight:700;color:var(--text);font-family:monospace;font-size:11px}
+
+/* ── AD Split Bar ── */
+.ad-bar-wrap{display:flex;height:28px;border-radius:6px;overflow:hidden;margin-bottom:12px}
+.ad-seg{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;transition:width .8s ease}
+
+/* ── Breadth cards ── */
+.breadth-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.breadth-card{background:var(--bg4);border-radius:8px;padding:10px 14px;text-align:center}
+.breadth-num{font-size:20px;font-weight:800}
+.breadth-lbl{font-size:10px;color:var(--muted);margin-top:2px}
+
+/* ── Symbol lookup ── */
+.search-wrap{position:relative;max-width:380px}
+.search-wrap input{width:100%;background:var(--bg3);border:1.5px solid var(--border);color:var(--text);padding:10px 14px;border-radius:9px;font-size:13px;outline:none;transition:border-color .2s}
+.search-wrap input:focus{border-color:var(--blue)}
+#sym-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--bg2);border:1px solid var(--border);border-radius:9px;z-index:500;max-height:240px;overflow-y:auto;display:none;box-shadow:var(--shadow)}
+.sym-opt{padding:9px 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:12px;border-bottom:1px solid var(--border)}
+.sym-opt:last-child{border-bottom:none}
+.sym-opt:hover{background:var(--bg3)}
+#sym-card{display:none;margin-top:16px}
+.sym-card-header{font-size:17px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.sym-card-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:700px){.sym-card-grid{grid-template-columns:repeat(2,1fr)}}
+.sym-field{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.sym-field-label{font-size:10px;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:.4px}
+.sym-field-val{font-size:13px;font-weight:700}
+
+/* ── Conviction screen ── */
+.conviction-note{font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5}
+
+/* ── Pagination ── */
+.pg-bar{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px}
+.pg-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:5px 14px;border-radius:6px;cursor:pointer}
+.pg-btn:disabled{opacity:.35;cursor:not-allowed}
+.pg-info{color:var(--muted)}
+
+/* ── Filter bar (All Stocks) ── */
+.filter-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.filter-bar input{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:12px;width:200px;outline:none}
+.filter-bar input:focus{border-color:var(--blue)}
+.filter-bar select{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:12px;outline:none;cursor:pointer}
+.stocks-count{color:var(--muted);font-size:12px;margin-left:auto}
+
+/* ── Legend ── */
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.legend-dot{width:10px;height:10px;border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ══════════ UPLOAD SCREEN ══════════ -->
+<div id="upload-screen">
+  <div class="brand">
+    <div class="brand-title">Krishavy Capital</div>
+    <div class="brand-sub">NSE Bhavcopy — EOD Market Analyser</div>
+  </div>
+  <div class="upload-card">
+    <h2>Load Market Data</h2>
+    <p>Upload today's NSE Bhavcopy CSV, or fetch the last trading day's data directly from NSE.</p>
+    <div class="upload-row">
+      <button class="btn-primary" onclick="document.getElementById('file-input').click()">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+        Choose CSV File
+      </button>
+      <button class="btn-secondary" onclick="fetchLastTradingDay()" id="fetch-btn">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+        Fetch Last Trading Day
+      </button>
+    </div>
+    <div id="fetch-status"></div>
+    <div class="fetch-hint">
+      🔵 Largecap (Nifty 100) &nbsp;·&nbsp; 🟡 Midcap (Nifty Midcap 150) &nbsp;·&nbsp; 🟢 Smallcap (Nifty Smallcap 250) &nbsp;·&nbsp; ⚪ Uncategorized
+    </div>
+  </div>
+  <input type="file" id="file-input" accept=".csv" style="display:none" onchange="loadCSVFile(this)">
+</div>
+
+<!-- ══════════ DASHBOARD ══════════ -->
+<div id="dashboard">
+
+  <!-- Header -->
+  <div id="hdr">
+    <div class="hdr-top">
+      <div class="hdr-brand">Krishavy Capital · NSE EOD Analyser</div>
+      <div class="hdr-meta">
+        <span class="hdr-date" id="hdr-date">—</span>
+        <span class="hdr-source" id="hdr-source">—</span>
+        <button class="btn-reset" onclick="resetDashboard()">⟳ New File</button>
+      </div>
+    </div>
+    <div class="summary-pills">
+      <div class="pill"><div class="pill-label">Total EQ Stocks</div><div class="pill-val b" id="p-total">—</div></div>
+      <div class="pill"><div class="pill-label">Advances</div><div class="pill-val g" id="p-adv">—</div></div>
+      <div class="pill"><div class="pill-label">Declines</div><div class="pill-val r" id="p-dec">—</div></div>
+      <div class="pill"><div class="pill-label">A/D Ratio</div><div class="pill-val y" id="p-ad">—</div></div>
+      <div class="pill"><div class="pill-label">Top Gainer</div><div class="pill-val g" id="p-tg">—</div></div>
+      <div class="pill"><div class="pill-label">Top Loser</div><div class="pill-val r" id="p-tl">—</div></div>
+      <div class="pill" id="p-sentiment-pill"><div class="pill-label">Market Sentiment</div><div class="pill-val" id="p-sentiment">—</div></div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('overview',this)">📊 Market Overview</div>
+    <div class="tab" onclick="showTab('stocks',this)">🔍 Stock Deep Dive</div>
+  </div>
+
+  <!-- ════ OVERVIEW PANE ════ -->
+  <div id="overview-pane">
+
+    <!-- Market Breadth -->
+    <div class="section">
+      <div class="section-title">📡 Market Breadth</div>
+      <div class="breadth-grid">
+        <div class="breadth-card"><div class="breadth-num g" id="br-adv">—</div><div class="breadth-lbl">Advances</div></div>
+        <div class="breadth-card"><div class="breadth-num r" id="br-dec">—</div><div class="breadth-lbl">Declines</div></div>
+        <div class="breadth-card"><div class="breadth-num y" id="br-unch">—</div><div class="breadth-lbl">Unchanged</div></div>
+      </div>
+      <div class="ad-bar-wrap" id="ad-bar-visual"></div>
+      <div style="display:flex;gap:20px;margin-top:6px;font-size:11px;color:var(--muted)">
+        <span id="ad-gap-up"></span><span id="ad-vwap"></span>
+      </div>
+    </div>
+
+    <!-- Gainers & Losers -->
+    <div class="section">
+      <div class="section-title">🏆 Top Gainers &amp; Losers</div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-title" style="color:var(--green)">▲ Top 10 Gainers</div>
+          <div class="bar-chart" id="gain-chart"></div>
+          <div class="tbl-wrap"><table id="gain-tbl"><thead><tr><th>SYMBOL</th><th>CLOSE</th><th>ROC%</th><th>DELIV%</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="color:var(--red)">▼ Top 10 Losers</div>
+          <div class="bar-chart" id="lose-chart"></div>
+          <div class="tbl-wrap"><table id="lose-tbl"><thead><tr><th>SYMBOL</th><th>CLOSE</th><th>ROC%</th><th>DELIV%</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Volatility -->
+    <div class="section">
+      <div class="section-title">🔥 High Volatility — Top 10 by Range%</div>
+      <div class="bar-chart" id="hv-chart"></div>
+      <div class="tbl-wrap"><table id="hv-tbl"><thead><tr><th>SYMBOL</th><th>CLOSE</th><th>RANGE%</th><th>ROC%</th><th>TURNOVER (L)</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <!-- Turnover & Trades -->
+    <div class="section">
+      <div class="section-title">💰 Liquidity — Turnover &amp; Most Traded</div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-title" style="color:var(--yellow)">Top 10 by Turnover (₹ Lacs)</div>
+          <div class="bar-chart" id="to-chart"></div>
+          <div class="tbl-wrap"><table id="to-tbl"><thead><tr><th>SYMBOL</th><th>CLOSE</th><th>TURNOVER</th><th>TRADES</th><th>DELIV%</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="color:var(--purple)">Top 10 Most Traded (No. of Trades)</div>
+          <div class="bar-chart" id="tr-chart"></div>
+          <div class="tbl-wrap"><table id="tr-tbl"><thead><tr><th>SYMBOL</th><th>CLOSE</th><th>TRADES</th><th>AVG SIZE (₹)</th><th>TURNOVER</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gap Analysis -->
+    <div class="section">
+      <div class="section-title">⚡ Gap Analysis</div>
+      <div class="three-col" id="gap-cards"></div>
+      <div class="two-col" style="margin-top:14px">
+        <div class="panel">
+          <div class="panel-title" style="color:var(--green)">Top 10 Gap Up Stocks</div>
+          <div class="tbl-wrap"><table id="gap-up-tbl"><thead><tr><th>SYMBOL</th><th>GAP%</th><th>CLOSE</th><th>ROC%</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="color:var(--red)">Top 10 Gap Down Stocks</div>
+          <div class="tbl-wrap"><table id="gap-dn-tbl"><thead><tr><th>SYMBOL</th><th>GAP%</th><th>CLOSE</th><th>ROC%</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VWAP & Close Strength -->
+    <div class="section">
+      <div class="section-title">📈 VWAP &amp; Close Strength</div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-title">Closed Above vs Below VWAP</div>
+          <div class="ad-bar-wrap" id="vwap-bar" style="margin-bottom:8px"></div>
+          <div id="vwap-stats" style="font-size:12px;color:var(--muted)"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="color:var(--teal)">Top 10 by Close Strength%</div>
+          <div class="tbl-wrap"><table id="cs-tbl"><thead><tr><th>SYMBOL</th><th>CLOSE STR%</th><th>CLOSE</th><th>ROC%</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delivery Analysis -->
+    <div class="section">
+      <div class="section-title">📦 Delivery Analysis</div>
+      <div class="three-col">
+        <div class="panel">
+          <div class="panel-title" style="color:var(--teal)">High Conviction (Top DELIV%)</div>
+          <div class="tbl-wrap"><table id="del-hi-tbl"><thead><tr><th>SYMBOL</th><th>DELIV%</th><th>ROC%</th><th>TURNOVER</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="color:var(--orange)">Speculative / Intraday (Low DELIV%)</div>
+          <div class="tbl-wrap"><table id="del-lo-tbl"><thead><tr><th>SYMBOL</th><th>DELIV%</th><th>ROC%</th><th>TURNOVER</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="color:var(--yellow)">Top Delivery Value (₹ Lacs)</div>
+          <div class="tbl-wrap"><table id="del-val-tbl"><thead><tr><th>SYMBOL</th><th>DEL VALUE</th><th>DELIV%</th><th>ROC%</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Conviction Screens -->
+    <div class="section">
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-title" style="color:var(--teal)">🏦 Institutional Conviction</div>
+          <div class="conviction-note">ROC% &gt; 0.5% AND DELIV% &gt; 60% — Real money behind the move</div>
+          <div class="tbl-wrap"><table id="conv-tbl"><thead><tr><th>SYMBOL</th><th>CLOSE</th><th>ROC%</th><th>DELIV%</th><th>TURNOVER</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="color:var(--orange)">🎰 Anti-Conviction (Speculative Pumps)</div>
+          <div class="conviction-note">ROC% &gt; 5% AND DELIV% &lt; 20% — Likely operator-driven moves</div>
+          <div class="tbl-wrap"><table id="pump-tbl"><thead><tr><th>SYMBOL</th><th>CLOSE</th><th>ROC%</th><th>DELIV%</th><th>TURNOVER</th><th>CAP</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /overview-pane -->
+
+  <!-- ════ STOCKS PANE ════ -->
+  <div id="stocks-pane">
+
+    <!-- Symbol Lookup -->
+    <div class="section">
+      <div class="section-title">🔍 Symbol Lookup</div>
+      <div class="search-wrap">
+        <input type="text" id="sym-input" placeholder="Type symbol (min 2 chars)…" autocomplete="off" oninput="symSearch(this.value)" onkeydown="symKey(event)">
+        <div id="sym-dropdown"></div>
+      </div>
+      <div id="sym-card">
+        <div class="sym-card-header">
+          <span id="sym-card-name"></span>
+          <span id="sym-card-cap"></span>
+        </div>
+        <div class="sym-card-grid" id="sym-card-grid"></div>
+      </div>
+    </div>
+
+    <!-- All Stocks Table -->
+    <div class="section">
+      <div class="section-title">📋 All Stocks</div>
+      <div class="filter-bar">
+        <input type="text" id="all-search" placeholder="Filter symbol…" oninput="filterAll()">
+        <select id="all-cap" onchange="filterAll()">
+          <option value="">All Cap Types</option>
+          <option value="Largecap">🔵 Largecap</option>
+          <option value="Midcap">🟡 Midcap</option>
+          <option value="Smallcap">🟢 Smallcap</option>
+          <option value="Uncategorized">⚪ Uncategorized</option>
+        </select>
+        <select id="all-sort" onchange="filterAll()">
+          <option value="roc_desc">ROC% ↓</option>
+          <option value="roc_asc">ROC% ↑</option>
+          <option value="turnover_desc">Turnover ↓</option>
+          <option value="trades_desc">Trades ↓</option>
+          <option value="deliv_desc">Delivery% ↓</option>
+          <option value="range_desc">Range% ↓</option>
+        </select>
+        <span class="stocks-count" id="all-count"></span>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--lc)"></div>Largecap</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--mc)"></div>Midcap</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--sc)"></div>Smallcap</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--dim)"></div>Uncategorized</div>
+      </div>
+      <div class="tbl-wrap">
+        <table id="all-tbl">
+          <thead><tr>
+            <th>SYMBOL</th><th>CAP</th><th>CLOSE</th><th>ROC%</th>
+            <th>RANGE%</th><th>GAP%</th><th>VWAP DIFF%</th><th>CLOSE STR%</th>
+            <th>TURNOVER (L)</th><th>TRADES</th><th>AVG TRADE (₹)</th><th>DELIV%</th><th>DELIV VAL (L)</th>
+          </tr></thead>
+          <tbody id="all-body"></tbody>
+        </table>
+      </div>
+      <div class="pg-bar">
+        <button class="pg-btn" id="pg-prev" onclick="changePage(-1)" disabled>‹ Prev</button>
+        <span class="pg-info" id="pg-info"></span>
+        <button class="pg-btn" id="pg-next" onclick="changePage(1)">Next ›</button>
+      </div>
+    </div>
+
+  </div><!-- /stocks-pane -->
+
+</div><!-- /dashboard -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+// CATEGORISATION DATA
+// ═══════════════════════════════════════════════════════
+const LC_SET = new Set(["ABB","ADANIENSOL","ADANIENT","ADANIGREEN","ADANIPORTS","ADANIPOWER","AMBUJACEM","APOLLOHOSP","ASIANPAINT","AXISBANK","BAJAJ-AUTO","BAJAJFINSV","BAJAJHLDNG","BAJFINANCE","BANKBARODA","BEL","BHARTIARTL","BOSCHLTD","BPCL","BRITANNIA","CANBK","CGPOWER","CHOLAFIN","CIPLA","COALINDIA","CUMMINSIND","DIVISLAB","DLF","DMART","DRREDDY","EICHERMOT","ENRIN","ETERNAL","GAIL","GODREJCP","GRASIM","HAL","HCLTECH","HDFCAMC","HDFCBANK","HDFCLIFE","HINDALCO","HINDUNILVR","HINDZINC","HYUNDAI","ICICIBANK","INDHOTEL","INDIGO","INFY","IOC","IRFC","ITC","JINDALSTEL","JIOFIN","JSWSTEEL","KOTAKBANK","LODHA","LT","LTM","M&M","MARUTI","MAXHEALTH","MAZDOCK","MOTHERSON","MUTHOOTFIN","NESTLEIND","NTPC","ONGC","PFC","PIDILITIND","PNB","POWERGRID","RECLTD","RELIANCE","SBILIFE","SBIN","SHREECEM","SHRIRAMFIN","SIEMENS","SOLARINDS","SUNPHARMA","TATACAP","TATACONSUM","TATAPOWER","TATASTEEL","TCS","TECHM","TITAN","TMCV","TMPV","TORNTPHARM","TRENT","TVSMOTOR","ULTRACEMCO","UNIONBANK","UNITDSPR","VAML","VBL","VEDL","VEDPOWER","VISL","VOGL","WIPRO","ZYDUSLIFE"]);
+const MC_SET = new Set(["360ONE","3MINDIA","ABBOTINDIA","ABCAPITAL","ACC","AIAENG","AIIL","AJANTPHARM","ALKEM","ANTHEM","APARINDS","APLAPOLLO","APOLLOTYRE","ASHOKLEY","ASTRAL","ATGL","AUBANK","AUROPHARMA","AWL","BAJAJHFL","BALKRISIND","BANKINDIA","BDL","BERGEPAINT","BHARATFORG","BHARTIHEXA","BHEL","BIOCON","BLUESTARCO","BSE","COCHINSHIP","COFORGE","COLPAL","CONCOR","COROMANDEL","CRISIL","DABUR","DALBHARAT","DIXON","ENDURANCE","ESCORTS","EXIDEIND","FEDERALBNK","FLUOROCHEM","FORTIS","GICRE","GLAXO","GLENMARK","GMRAIRPORT","GODFRYPHLP","GODREJIND","GODREJPROP","GROWW","GVT&D","HAVELLS","HDBFS","HEROMOTOCO","HEXT","HINDPETRO","HONAUT","HUDCO","ICICIAMC","ICICIGI","ICICIPRULI","IDEA","IDFCFIRSTB","INDIANB","INDUSINDBK","INDUSTOWER","IPCALAB","IRCTC","IREDA","ITCHOTELS","JKCEMENT","JSL","JSWENERGY","JSWINFRA","JUBLFOOD","KALYANKJIL","KEI","KPITTECH","KPRMILL","LAURUSLABS","LENSKART","LGEINDIA","LICHSGFIN","LICI","LINDEINDIA","LLOYDSME","LTF","LTTS","LUPIN","M&MFIN","MAHABANK","MANKIND","MARICO","MCX","MEDANTA","MFSL","MOTILALOFS","MPHASIS","MRF","NAM-INDIA","NATIONALUM","NAUKRI","NHPC","NIACL","NLCINDIA","NMDC","NTPCGREEN","NYKAA","OBEROIRLTY","OFSS","OIL","PAGEIND","PATANJALI","PAYTM","PERSISTENT","PETRONET","PHOENIXLTD","PIIND","POLICYBZR","POLYCAB","POWERINDIA","PREMIERENE","PRESTIGE","RADICO","RVNL","SAIL","SBICARD","SCHAEFFLER","SJVN","SRF","SUNDARMFIN","SUPREMEIND","SUZLON","SWIGGY","TATACOMM","TATAELXSI","TATAINVEST","THERMAX","TIINDIA","TORNTPOWER","UBL","UNOMINDA","UPL","VMM","VOLTAS","WAAREEENER","YESBANK"]);
+const SC_SET = new Set(["AADHARHFC","AARTIIND","AAVAS","ABDL","ABFRL","ABLBL","ABREL","ABSLAMC","ACE","ACMESOLAR","ACUTAAS","AEGISLOG","AEGISVOPAK","AFCONS","AFFLE","AMBER","ANANDRATHI","ANANTRAJ","ANGELONE","ANURAS","APTUS","ARE&M","ASAHIINDIA","ASTERDM","ATHERENERG","ATUL","BALRAMCHIN","BANDHANBNK","BATAINDIA","BAYERCROP","BBTC","BELRISE","BEML","BIKAJI","BLS","BLUEDART","BLUEJET","BRIGADE","BSOFT","CAMS","CANFINHOME","CANHLIFE","CAPLIPOINT","CARBORUNIV","CARTRADE","CASTROLIND","CCL","CDSL","CEATLTD","CEMPRO","CENTRALBK","CESC","CGCL","CHALET","CHAMBLFERT","CHENNPETRO","CHOICEIN","CHOLAHLDNG","CIEINDIA","CLEAN","COHANCE","CONCORDBIO","CPPLUS","CRAFTSMAN","CREDITACC","CROMPTON","CUB","CYIENT","DATAPATTNS","DCMSHRIRAM","DEEPAKFERT","DEEPAKNTR","DELHIVERY","DEVYANI","DOMS","ECLERX","EIDPARRY","EIHOTEL","ELECON","ELGIEQUIP","EMAMILTD","EMCURE","EMMVEE","ENGINERSIN","ERIS","FACT","FINCABLES","FIRSTCRY","FIVESTAR","FORCEMOT","FSL","GABRIEL","GALLANTT","GESHIP","GILLETTE","GLAND","GMDCLTD","GODIGIT","GPIL","GRANULES","GRAPHITE","GRAVITA","GRSE","HBLENGINE","HEG","HFCL","HINDCOPPER","HOMEFIRST","HONASA","HSCL","IDBI","IEX","IFCI","IGIL","IGL","IIFL","IKS","INDGN","INDIACEM","INDIAMART","INOXWIND","INTELLECT","IOB","IRB","IRCON","ITI","J&KBANK","JAINREC","JBCHEPHARM","JBMA","JINDALSAW","JKTYRE","JMFINANCIL","JPPOWER","JSWCEMENT","JSWDULUX","JUBLINGREA","JUBLPHARMA","JWL","JYOTICNC","KAJARIACER","KARURVYSYA","KAYNES","KEC","KFINTECH","KIMS","KIRLOSENG","KPIL","LALPATHLAB","LATENTVIEW","LEMONTREE","LTFOODS","MANAPPURAM","MAPMYINDIA","MEESHO","MGL","MINDACORP","MMTC","MRPL","MSUMI","NATCOPHARM","NAVA","NAVINFLUOR","NBCC","NCC","NETWEB","NEULANDLAB","NEWGEN","NH","NIVABUPA","NSLNISP","NUVAMA","NUVOCO","OLAELEC","OLECTRA","ONESOURCE","PARADEEP","PCBL","PFIZER","PGEL","PINELABS","PIRAMALFIN","PNBHOUSING","POLYMED","POONAWALLA","PPLPHARMA","PTCIL","PVRINOX","PWL","RAILTEL","RAINBOW","RAMCOCEM","RBLBANK","REDINGTON","RHIM","RITES","RKFORGE","RPOWER","RRKABEL","SAGILITY","SAILIFE","SAMMAANCAP","SAPPHIRE","SARDAEN","SAREGAMA","SBFC","SCHNEIDER","SCI","SHYAMMETL","SIGNATURE","SOBHA","SONACOMS","SONATSOFTW","SPLPETRO","STARHEALTH","SUMICHEM","SUNTV","SWANCORP","SYNGENE","SYRMA","TARIL","TATACHEM","TATATECH","TBOTEK","TECHNOE","TEGA","TEJASNET","TENNIND","THELEELA","TIMKEN","TITAGARH","TRAVELFOOD","TRIDENT","TRITURBINE","TTML","UCOBANK","URBANCO","USHAMART","UTIAMC","VIJAYA","VTL","WELCORP","WELSPUNLIV","WHIRLPOOL","WOCKPHARMA","ZEEL","ZENSARTECH","ZENTEC","ZFCVINDIA","ZYDUSWELL"]);
+
+function getCap(sym) {
+  if (LC_SET.has(sym)) return 'Largecap';
+  if (MC_SET.has(sym)) return 'Midcap';
+  if (SC_SET.has(sym)) return 'Smallcap';
+  return 'Uncategorized';
+}
+function capBadge(cap) {
+  const map = {Largecap:'cap-lc',Midcap:'cap-mc',Smallcap:'cap-sc',Uncategorized:'cap-uc'};
+  const icon = {Largecap:'🔵',Midcap:'🟡',Smallcap:'🟢',Uncategorized:'⚪'};
+  return `<span class="${map[cap]}">${icon[cap]} ${cap}</span>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let DATA = [], allFiltered = [], allPage = 1;
+const PER = 50;
+
+// ═══════════════════════════════════════════════════════
+// FETCH LAST TRADING DAY — uses YOUR Netlify proxy
+// ═══════════════════════════════════════════════════════
+async function fetchLastTradingDay() {
+  const btn = document.getElementById('fetch-btn');
+  const status = document.getElementById('fetch-status');
+  btn.disabled = true;
+  btn.innerHTML = `<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg> Fetching…`;
+
+  const pad = n => String(n).padStart(2,'0');
+  const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+  // Find last trading day (skip weekends, go back at least 1 day)
+  const today = new Date();
+  let d = new Date(today);
+  d.setDate(d.getDate() - 1);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
+
+  async function tryFetch(dateObj) {
+    const dd = pad(dateObj.getDate());
+    const mm = pad(dateObj.getMonth() + 1);
+    const yyyy = dateObj.getFullYear();
+    const dateStr = `${dd}${mm}${yyyy}`;
+    const label = `${dd}-${months[dateObj.getMonth()]}-${yyyy}`;
+
+    status.textContent = `⏳ Fetching ${label} from NSE…`;
+
+    // ★ Calls YOUR Netlify serverless function — not a public proxy
+    const res = await fetch(`/api/nse-proxy?date=${dateStr}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    if (text.length < 500 || !text.includes('SYMBOL')) throw new Error('Invalid data');
+    return { text, label };
+  }
+
+  try {
+    const { text, label } = await tryFetch(d);
+    processCSVText(text, `NSE Archive — ${label}`);
+    status.textContent = '';
+  } catch (err) {
+    // Auto-retry with previous trading day
+    status.textContent = `⚠️ Not available yet, trying previous trading day…`;
+    d.setDate(d.getDate() - 1);
+    while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
+    try {
+      const { text, label } = await tryFetch(d);
+      processCSVText(text, `NSE Archive — ${label}`);
+      status.textContent = '';
+    } catch (e2) {
+      status.textContent = `❌ Fetch failed (${e2.message}). Please upload the CSV manually.`;
+      btn.disabled = false;
+      btn.innerHTML = `<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg> Fetch Last Trading Day`;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// CSV FILE UPLOAD
+// ═══════════════════════════════════════════════════════
+function loadCSVFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => processCSVText(e.target.result, file.name);
+  reader.readAsText(file);
+}
+
+// ═══════════════════════════════════════════════════════
+// PARSE & PROCESS CSV
+// ═══════════════════════════════════════════════════════
+function processCSVText(text, sourceName) {
+  const lines = text.trim().split('\n');
+  const headers = lines[0].split(',').map(h => h.trim());
+  const idx = {};
+  headers.forEach((h, i) => idx[h] = i);
+
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(',').map(c => c.trim());
+    if (!cols[idx['SERIES']] || cols[idx['SERIES']] !== 'EQ') continue;
+    const sym = cols[idx['SYMBOL']] || '';
+    const f = k => parseFloat(cols[idx[k]]) || 0;
+    const close = f('CLOSE_PRICE'), prev = f('PREV_CLOSE'), open = f('OPEN_PRICE'),
+          high = f('HIGH_PRICE'), low = f('LOW_PRICE'), avg = f('AVG_PRICE'),
+          to = f('TURNOVER_LACS'), trades = f('NO_OF_TRADES'),
+          deliv_qty = f('DELIV_QTY'), deliv_per = f('DELIV_PER');
+
+    const roc = prev ? ((close - prev) / prev * 100) : 0;
+    const range_pct = open ? ((high - low) / open * 100) : 0;
+    const gap_pct = prev ? ((open - prev) / prev * 100) : 0;
+    const cs = (high !== low) ? ((close - low) / (high - low) * 100) : 50;
+    const vwap_diff = avg ? ((close - avg) / avg * 100) : 0;
+    const avg_trade = trades ? (to * 100000 / trades) : 0;
+    const deliv_val = (deliv_qty * avg) / 100000;
+    const date_raw = cols[idx['DATE1']] || '';
+    const cap = getCap(sym);
+
+    rows.push({sym, close, prev, open, high, low, avg, to, trades, deliv_qty, deliv_per,
+               roc, range_pct, gap_pct, cs, vwap_diff, avg_trade, deliv_val, date_raw, cap});
+  }
+
+  DATA = rows;
+  allFiltered = [...DATA];
+  document.getElementById('hdr-source').textContent = sourceName;
+  renderDashboard();
+  document.getElementById('upload-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  showTab('overview', document.querySelectorAll('.tab')[0]);
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER ALL SECTIONS
+// ═══════════════════════════════════════════════════════
+function renderDashboard() {
+  const D = DATA;
+  if (!D.length) return;
+
+  const date_str = D[0].date_raw;
+  document.getElementById('hdr-date').textContent = date_str || '—';
+
+  const adv = D.filter(r => r.roc > 0).length;
+  const dec = D.filter(r => r.roc < 0).length;
+  const unch = D.length - adv - dec;
+  const ad_ratio = dec ? (adv / dec).toFixed(2) : '∞';
+  const top_gain = D.reduce((a,b)=>a.roc>b.roc?a:b);
+  const top_lose = D.reduce((a,b)=>a.roc<b.roc?a:b);
+  const gap_up = D.filter(r => r.gap_pct > 1).length;
+  const above_vwap = D.filter(r => r.vwap_diff > 0).length;
+
+  document.getElementById('p-total').textContent = D.length;
+  document.getElementById('br-adv').textContent = adv;
+  document.getElementById('br-dec').textContent = dec;
+  document.getElementById('br-unch').textContent = unch;
+  document.getElementById('p-adv').textContent = adv;
+  document.getElementById('p-dec').textContent = dec;
+  document.getElementById('p-ad').textContent = ad_ratio + ':1';
+  document.getElementById('p-tg').textContent = `${top_gain.sym} +${top_gain.roc.toFixed(2)}%`;
+  document.getElementById('p-tl').textContent = `${top_lose.sym} ${top_lose.roc.toFixed(2)}%`;
+
+  const ad_score = adv / (adv + dec);
+  const vwap_score = above_vwap / D.length;
+  const sentiment_score = (ad_score * 0.6) + (vwap_score * 0.4);
+  let sentiment_label, sentiment_cls, sentiment_pill_cls;
+  if (sentiment_score >= 0.72) { sentiment_label = '🟢 Strongly Bullish'; sentiment_cls = 'g'; sentiment_pill_cls = 'pill-bull'; }
+  else if (sentiment_score >= 0.58) { sentiment_label = '🟡 Bullish'; sentiment_cls = 'g'; sentiment_pill_cls = 'pill-bull'; }
+  else if (sentiment_score >= 0.45) { sentiment_label = '⚪ Neutral'; sentiment_cls = 'y'; sentiment_pill_cls = 'pill-neut'; }
+  else if (sentiment_score >= 0.32) { sentiment_label = '🟠 Bearish'; sentiment_cls = 'r'; sentiment_pill_cls = 'pill-bear'; }
+  else { sentiment_label = '🔴 Strongly Bearish'; sentiment_cls = 'r'; sentiment_pill_cls = 'pill-bear'; }
+  const sentEl = document.getElementById('p-sentiment');
+  const sentPill = document.getElementById('p-sentiment-pill');
+  sentEl.textContent = sentiment_label;
+  sentEl.className = `pill-val ${sentiment_cls}`;
+  sentPill.className = `pill ${sentiment_pill_cls}`;
+  document.getElementById('ad-gap-up').textContent = `⚡ Gap Up stocks: ${gap_up}`;
+  document.getElementById('ad-vwap').textContent = `📈 Stocks above VWAP: ${above_vwap} / ${D.length}`;
+
+  const total = adv + dec + unch;
+  document.getElementById('ad-bar-visual').innerHTML = `
+    <div class="ad-seg" style="width:${adv/total*100}%;background:var(--green);color:#000">${adv > 60 ? adv : ''}</div>
+    <div class="ad-seg" style="width:${unch/total*100}%;background:var(--dim)"></div>
+    <div class="ad-seg" style="width:${dec/total*100}%;background:var(--red);color:#fff">${dec > 60 ? dec : ''}</div>`;
+
+  const gainers = [...D].sort((a,b)=>b.roc-a.roc).slice(0,10);
+  const losers  = [...D].sort((a,b)=>a.roc-b.roc).slice(0,10);
+  buildBarChart('gain-chart', gainers, 'roc', 'var(--green)');
+  buildBarChart('lose-chart', losers, 'roc', 'var(--red)', true);
+  buildTable('gain-tbl', gainers, ['sym','close','roc','deliv_per','cap'], ['SYMBOL','CLOSE','ROC%','DELIV%','CAP'], {roc:true, badge:true});
+  buildTable('lose-tbl', losers, ['sym','close','roc','deliv_per','cap'], ['SYMBOL','CLOSE','ROC%','DELIV%','CAP'], {roc:true, badge:true});
+
+  const vol = [...D].sort((a,b)=>b.range_pct-a.range_pct).slice(0,10);
+  buildBarChart('hv-chart', vol, 'range_pct', 'var(--orange)');
+  buildTable('hv-tbl', vol, ['sym','close','range_pct','roc','to','cap'], ['SYMBOL','CLOSE','RANGE%','ROC%','TURNOVER','CAP'], {roc:true});
+
+  const by_to = [...D].sort((a,b)=>b.to-a.to).slice(0,10);
+  buildBarChart('to-chart', by_to, 'to', 'var(--yellow)');
+  buildTable('to-tbl', by_to, ['sym','close','to','trades','deliv_per','cap'], ['SYMBOL','CLOSE','TURNOVER','TRADES','DELIV%','CAP'], {roc:false});
+
+  const by_tr = [...D].sort((a,b)=>b.trades-a.trades).slice(0,10);
+  buildBarChart('tr-chart', by_tr, 'trades', 'var(--purple)');
+  buildTable('tr-tbl', by_tr, ['sym','close','trades','avg_trade','to','cap'], ['SYMBOL','CLOSE','TRADES','AVG SIZE','TURNOVER','CAP'], {});
+
+  const gup = [...D].filter(r=>r.gap_pct>1).sort((a,b)=>b.gap_pct-a.gap_pct);
+  const gdn = [...D].filter(r=>r.gap_pct<-1).sort((a,b)=>a.gap_pct-b.gap_pct);
+  const gflat = D.length - gup.length - gdn.length;
+  document.getElementById('gap-cards').innerHTML = `
+    <div class="breadth-card"><div class="breadth-num g">${gup.length}</div><div class="breadth-lbl">Gap Up (&gt;1%)</div></div>
+    <div class="breadth-card"><div class="breadth-num y">${gflat}</div><div class="breadth-lbl">Flat Open (±1%)</div></div>
+    <div class="breadth-card"><div class="breadth-num r">${gdn.length}</div><div class="breadth-lbl">Gap Down (&lt;-1%)</div></div>`;
+  buildTable('gap-up-tbl', gup.slice(0,10), ['sym','gap_pct','close','roc','cap'], ['SYMBOL','GAP%','CLOSE','ROC%','CAP'], {roc:true});
+  buildTable('gap-dn-tbl', gdn.slice(0,10), ['sym','gap_pct','close','roc','cap'], ['SYMBOL','GAP%','CLOSE','ROC%','CAP'], {roc:true});
+
+  const vwap_above = D.filter(r=>r.vwap_diff>0).length;
+  const vwap_below = D.filter(r=>r.vwap_diff<=0).length;
+  const vt = vwap_above + vwap_below;
+  document.getElementById('vwap-bar').innerHTML = `
+    <div class="ad-seg" style="width:${vwap_above/vt*100}%;background:var(--teal);color:#000">${vwap_above}</div>
+    <div class="ad-seg" style="width:${vwap_below/vt*100}%;background:var(--red);color:#fff">${vwap_below}</div>`;
+  document.getElementById('vwap-stats').textContent =
+    `${(vwap_above/vt*100).toFixed(1)}% of stocks closed above VWAP — ${vwap_above > vt/2 ? 'Bullish' : 'Bearish'} bias`;
+  const cs_top = [...D].sort((a,b)=>b.cs-a.cs).slice(0,10);
+  buildTable('cs-tbl', cs_top, ['sym','cs','close','roc','cap'], ['SYMBOL','CLOSE STR%','CLOSE','ROC%','CAP'], {roc:true});
+
+  const valid_del = D.filter(r=>r.deliv_per>0);
+  const del_hi = [...valid_del].sort((a,b)=>b.deliv_per-a.deliv_per).slice(0,10);
+  const del_lo = [...valid_del].sort((a,b)=>a.deliv_per-b.deliv_per).slice(0,10);
+  const del_val = [...D].sort((a,b)=>b.deliv_val-a.deliv_val).slice(0,10);
+  buildTable('del-hi-tbl', del_hi, ['sym','deliv_per','roc','to','cap'], ['SYMBOL','DELIV%','ROC%','TURNOVER','CAP'], {roc:true});
+  buildTable('del-lo-tbl', del_lo, ['sym','deliv_per','roc','to','cap'], ['SYMBOL','DELIV%','ROC%','TURNOVER','CAP'], {roc:true});
+  buildTable('del-val-tbl', del_val, ['sym','deliv_val','deliv_per','roc','cap'], ['SYMBOL','DEL VALUE','DELIV%','ROC%','CAP'], {roc:true});
+
+  const conv = D.filter(r=>r.roc>0.5 && r.deliv_per>60).sort((a,b)=>b.deliv_per-a.deliv_per);
+  buildTable('conv-tbl', conv.slice(0,15), ['sym','close','roc','deliv_per','to','cap'], ['SYMBOL','CLOSE','ROC%','DELIV%','TURNOVER','CAP'], {roc:true});
+
+  const pump = D.filter(r=>r.roc>5 && r.deliv_per<20).sort((a,b)=>b.roc-a.roc);
+  buildTable('pump-tbl', pump.slice(0,15), ['sym','close','roc','deliv_per','to','cap'], ['SYMBOL','CLOSE','ROC%','DELIV%','TURNOVER','CAP'], {roc:true});
+
+  filterAll();
+}
+
+function buildBarChart(id, data, field, color, abs=false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const max = Math.max(...data.map(r=>Math.abs(r[field])));
+  el.innerHTML = data.map(r => {
+    const v = r[field], pct = max ? (Math.abs(v)/max*100) : 0;
+    const c = abs ? color : (v >= 0 ? 'var(--green)' : 'var(--red)');
+    const label = typeof v === 'number'
+      ? (Math.abs(v) >= 1000 ? (v/1000).toFixed(1)+'K' : v.toFixed(2))
+      : v;
+    return `<div class="bar-row">
+      <div class="bar-label">${r.sym}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%;background:${c}">${label}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function buildTable(id, data, fields, labels, opts) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const tbody = el.querySelector('tbody');
+  tbody.innerHTML = data.map(r => {
+    const cells = fields.map((f,i) => {
+      if (f === 'cap') return `<td>${capBadge(r.cap)}</td>`;
+      const v = r[f];
+      if (typeof v !== 'number') return `<td>${v ?? '—'}</td>`;
+      let txt = '', cls = 'num';
+      if (f === 'roc' || f === 'gap_pct' || f === 'vwap_diff') {
+        cls += v>=0?' pos':' neg';
+        txt = (v>=0?'+':'') + v.toFixed(2) + '%';
+      } else if (f === 'deliv_per' || f === 'cs') {
+        txt = v.toFixed(2) + '%';
+      } else if (f === 'range_pct') {
+        txt = v.toFixed(2) + '%';
+      } else if (f === 'to' || f === 'deliv_val') {
+        txt = fmtNum(v);
+      } else if (f === 'trades') {
+        txt = Math.round(v).toLocaleString('en-IN');
+      } else if (f === 'avg_trade') {
+        txt = '₹' + fmtNum(v);
+      } else {
+        txt = fmtNum(v);
+      }
+      let extra = '';
+      if (f === 'roc' && opts.badge) {
+        if (v >= 19) extra = `<span class="uc-badge">UC</span>`;
+        else if (v <= -19) extra = `<span class="lc-badge">LC</span>`;
+      }
+      return `<td class="${cls}">${txt}${extra}</td>`;
+    });
+    return `<tr>${cells.join('')}</tr>`;
+  }).join('');
+}
+
+function fmtNum(n) {
+  if (n === undefined || n === null) return '—';
+  return parseFloat(n).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function filterAll() {
+  const q = (document.getElementById('all-search').value || '').toUpperCase();
+  const cap = document.getElementById('all-cap').value;
+  const sort = document.getElementById('all-sort').value;
+  let f = DATA.filter(r => {
+    if (q && !r.sym.includes(q)) return false;
+    if (cap && r.cap !== cap) return false;
+    return true;
+  });
+  const sortMap = {roc_desc:(a,b)=>b.roc-a.roc, roc_asc:(a,b)=>a.roc-b.roc,
+    turnover_desc:(a,b)=>b.to-a.to, trades_desc:(a,b)=>b.trades-a.trades,
+    deliv_desc:(a,b)=>b.deliv_per-a.deliv_per, range_desc:(a,b)=>b.range_pct-a.range_pct};
+  f.sort(sortMap[sort] || sortMap.roc_desc);
+  allFiltered = f;
+  allPage = 1;
+  renderAll();
+}
+
+function renderAll() {
+  const start = (allPage-1)*PER, slice = allFiltered.slice(start, start+PER);
+  document.getElementById('all-count').textContent = `${allFiltered.length} stocks`;
+  const tbody = document.getElementById('all-body');
+  tbody.innerHTML = slice.map(r => `<tr>
+    <td><b>${r.sym}</b></td>
+    <td>${capBadge(r.cap)}</td>
+    <td class="num">${fmtNum(r.close)}</td>
+    <td class="num ${r.roc>=0?'pos':'neg'}">${(r.roc>=0?'+':'')+r.roc.toFixed(2)}%</td>
+    <td class="num">${r.range_pct.toFixed(2)}%</td>
+    <td class="num ${r.gap_pct>=0?'pos':'neg'}">${(r.gap_pct>=0?'+':'')+r.gap_pct.toFixed(2)}%</td>
+    <td class="num ${r.vwap_diff>=0?'pos':'neg'}">${(r.vwap_diff>=0?'+':'')+r.vwap_diff.toFixed(2)}%</td>
+    <td class="num">${r.cs.toFixed(1)}%</td>
+    <td class="num">${fmtNum(r.to)}</td>
+    <td class="num">${Math.round(r.trades).toLocaleString('en-IN')}</td>
+    <td class="num">₹${fmtNum(r.avg_trade)}</td>
+    <td class="num">${r.deliv_per.toFixed(2)}%</td>
+    <td class="num">${fmtNum(r.deliv_val)}</td>
+  </tr>`).join('');
+  const tp = Math.ceil(allFiltered.length/PER);
+  document.getElementById('pg-info').textContent = `Page ${allPage} of ${tp}`;
+  document.getElementById('pg-prev').disabled = allPage === 1;
+  document.getElementById('pg-next').disabled = allPage >= tp;
+}
+
+function changePage(d) { allPage += d; renderAll(); }
+
+let symSelected = -1;
+function symSearch(q) {
+  const dd = document.getElementById('sym-dropdown');
+  document.getElementById('sym-card').style.display = 'none';
+  if (q.length < 2) { dd.style.display = 'none'; return; }
+  const matches = DATA.filter(r => r.sym.startsWith(q.toUpperCase())).slice(0,10);
+  if (!matches.length) { dd.style.display = 'none'; return; }
+  dd.innerHTML = matches.map((r,i) => `
+    <div class="sym-opt" onclick="selectSym('${r.sym}')" data-i="${i}">
+      <span>${r.sym} ${capBadge(r.cap)}</span>
+      <span class="${r.roc>=0?'g':'r'}">${r.roc>=0?'+':''}${r.roc.toFixed(2)}% · ₹${fmtNum(r.close)}</span>
+    </div>`).join('');
+  dd.style.display = 'block';
+  symSelected = -1;
+}
+
+function symKey(e) {
+  const dd = document.getElementById('sym-dropdown');
+  const items = dd.querySelectorAll('.sym-opt');
+  if (e.key === 'ArrowDown') { symSelected = Math.min(symSelected+1, items.length-1); highlightSym(items); }
+  else if (e.key === 'ArrowUp') { symSelected = Math.max(symSelected-1, 0); highlightSym(items); }
+  else if (e.key === 'Enter' && symSelected >= 0) { items[symSelected].click(); }
+  else if (e.key === 'Escape') { dd.style.display = 'none'; }
+}
+function highlightSym(items) {
+  items.forEach((el,i) => el.style.background = i === symSelected ? 'var(--bg4)' : '');
+}
+
+function selectSym(sym) {
+  document.getElementById('sym-input').value = sym;
+  document.getElementById('sym-dropdown').style.display = 'none';
+  const r = DATA.find(d => d.sym === sym);
+  if (!r) return;
+  document.getElementById('sym-card-name').textContent = sym;
+  document.getElementById('sym-card-cap').innerHTML = capBadge(r.cap);
+  const fields = [
+    ['Close Price', `₹${fmtNum(r.close)}`],
+    ['Prev Close', `₹${fmtNum(r.prev)}`],
+    ['Open', `₹${fmtNum(r.open)}`],
+    ['High', `₹${fmtNum(r.high)}`],
+    ['Low', `₹${fmtNum(r.low)}`],
+    ['VWAP (Avg)', `₹${fmtNum(r.avg)}`],
+    ['ROC%', {v:(r.roc>=0?'+':'')+r.roc.toFixed(2)+'%', c:r.roc>=0?'var(--green)':'var(--red)'}],
+    ['Gap%', {v:(r.gap_pct>=0?'+':'')+r.gap_pct.toFixed(2)+'%', c:r.gap_pct>=0?'var(--green)':'var(--red)'}],
+    ['Range%', r.range_pct.toFixed(2)+'%'],
+    ['Close Strength%', r.cs.toFixed(2)+'%'],
+    ['VWAP Diff%', {v:(r.vwap_diff>=0?'+':'')+r.vwap_diff.toFixed(2)+'%', c:r.vwap_diff>=0?'var(--green)':'var(--red)'}],
+    ['Volume (Qty)', Math.round(r.deliv_qty/r.deliv_per*100).toLocaleString('en-IN')],
+    ['Turnover (L)', `₹${fmtNum(r.to)}`],
+    ['No. of Trades', Math.round(r.trades).toLocaleString('en-IN')],
+    ['Avg Trade Size', `₹${fmtNum(r.avg_trade)}`],
+    ['Delivery Qty', Math.round(r.deliv_qty).toLocaleString('en-IN')],
+    ['Delivery%', r.deliv_per.toFixed(2)+'%'],
+    ['Delivery Value (L)', `₹${fmtNum(r.deliv_val)}`],
+  ];
+  document.getElementById('sym-card-grid').innerHTML = fields.map(([l,v]) => {
+    const val = typeof v === 'object' ? `<span style="color:${v.c}">${v.v}</span>` : v;
+    return `<div class="sym-field"><div class="sym-field-label">${l}</div><div class="sym-field-val">${val}</div></div>`;
+  }).join('');
+  document.getElementById('sym-card').style.display = 'block';
+}
+
+function showTab(t, btn) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('overview-pane').style.display = t==='overview' ? 'block' : 'none';
+  document.getElementById('stocks-pane').style.display = t==='stocks' ? 'block' : 'none';
+}
+
+function resetDashboard() {
+  DATA = []; allFiltered = []; allPage = 1;
+  document.getElementById('upload-screen').style.display = 'flex';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('file-input').value = '';
+  document.getElementById('sym-input').value = '';
+  document.getElementById('sym-card').style.display = 'none';
+  const fetchBtn = document.getElementById('fetch-btn');
+  fetchBtn.disabled = false;
+  fetchBtn.innerHTML = `<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg> Fetch Last Trading Day`;
+  document.getElementById('fetch-status').textContent = '';
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) document.getElementById('sym-dropdown').style.display = 'none';
+});
+</script>
+</body>
+</html>
